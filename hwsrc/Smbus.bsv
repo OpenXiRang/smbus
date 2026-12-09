@@ -4,6 +4,7 @@ import Vector::*;
 import ConfigReg::*;
 import RegIf::*;
 import SmbusRegs::*;
+import SmbusPec::*;
 
 typedef struct {
   Bool pec;
@@ -13,13 +14,6 @@ interface SmbusIfc#(numeric type aw, numeric type dw);
   interface RegIf#(aw, dw) regs;
   (* always_ready *) method Bool irq;
 endinterface
-
-function Bit#(8) crc8Step(Bit#(8) crc, Bit#(8) data);
-  Bit#(8) c = crc ^ data;
-  for (Integer i = 0; i < 8; i = i + 1)
-    c = (c[7] == 1'b1) ? ((c << 1) ^ 8'h07) : (c << 1);
-  return c;
-endfunction
 
 module mkSmbus#(SmbusCfg cfg)(SmbusIfc#(aw, dw))
     provisos (Mul#(TDiv#(dw, 8), 8, dw), Add#(_a, 8, aw),
@@ -74,10 +68,7 @@ module mkSmbus#(SmbusCfg cfg)(SmbusIfc#(aw, dw))
           b0 = spd[0]; d0RdR <= b0;
         end
         if (cfg.pec) begin
-          Bit#(8) c = crc8Step(8'h00, r.xmit_slva);
-          c = crc8Step(c, r.hst_cmd);
-          c = crc8Step(c, b0);
-          pecR <= c;
+          pecR <= smbusPec3(r.xmit_slva, r.hst_cmd, b0);
         end
         r.hst_sts_set(8'h02); // INTR
       end
